@@ -87,6 +87,7 @@
       align-items: center;
       justify-content: center;
       transition: background 0.2s;
+      flex-shrink: 0;
     }
 
     .btn-icon-circle:hover {
@@ -137,6 +138,7 @@
     .summary-card .value {
       font-size: 1.5rem;
       font-weight: 700;
+      word-break: break-word;
     }
 
     .categories-grid {
@@ -154,6 +156,7 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 0.5rem;
       margin-bottom: 0.75rem;
     }
 
@@ -200,6 +203,8 @@
       font-size: 0.85rem;
       cursor: pointer;
       transition: background 0.2s;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .btn-add:hover {
@@ -293,10 +298,12 @@
     .item-desc {
       flex: 1;
       font-size: 0.95rem;
+      word-break: break-word;
     }
 
     .item-valor {
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .btn-delete {
@@ -311,6 +318,7 @@
       align-items: center;
       justify-content: center;
       transition: opacity 0.2s, visibility 0.2s;
+      flex-shrink: 0;
     }
 
     .item:hover .btn-delete,
@@ -363,6 +371,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
       margin-bottom: 0.5rem;
     }
 
@@ -381,6 +391,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     .history-subtitle {
@@ -420,6 +431,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 0.5rem;
       cursor: pointer;
       user-select: none;
     }
@@ -445,6 +457,7 @@
       display: flex;
       align-items: center;
       gap: 0.2rem;
+      white-space: nowrap;
     }
 
     .history-month-body {
@@ -467,6 +480,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
       padding: 0.55rem 0;
       border-bottom: 1px solid #f9fafb;
       font-size: 0.9rem;
@@ -476,12 +490,14 @@
       display: flex;
       align-items: center;
       gap: 0.6rem;
+      flex-wrap: wrap;
     }
 
     .bullet {
       width: 8px;
       height: 8px;
       border-radius: 50%;
+      flex-shrink: 0;
     }
 
     .bullet-conta { background: #f59e0b; }
@@ -502,6 +518,7 @@
     .history-item-val {
       font-weight: 600;
       color: #7e22ce;
+      white-space: nowrap;
     }
 
     .modal-overlay {
@@ -515,6 +532,7 @@
       pointer-events: none;
       transition: opacity 0.25s;
       z-index: 9999;
+      padding: 1rem;
     }
 
     .modal-overlay.active {
@@ -526,7 +544,7 @@
       background: white;
       border-radius: var(--radius);
       padding: 1.5rem;
-      width: 90%;
+      width: 100%;
       max-width: 420px;
     }
 
@@ -591,13 +609,92 @@
       margin: 0 auto;
     }
 
+    /* =========================================================================
+       RESPONSIVIDADE PARA TABLETS E CELULARES
+       ========================================================================= */
     @media (max-width: 768px) {
-      .summary-grid { grid-template-columns: repeat(2, 1fr); }
-      .categories-grid { grid-template-columns: 1fr; }
+      header {
+        padding: 1.75rem 0 4.2rem 0;
+      }
+
+      .header-content {
+        padding: 0 1rem;
+      }
+
+      .header-text h1 {
+        font-size: 1.4rem;
+      }
+
+      .btn-primary {
+        padding: 0.5rem 0.9rem;
+        font-size: 0.85rem;
+      }
+
+      .container {
+        padding: 1rem;
+        margin-top: -3.2rem;
+      }
+
+      /* 4 blocos superiores sempre de 2 em 2 lado a lado no celular */
+      .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 1.1rem;
+      }
+
+      .summary-card {
+        padding: 1.1rem 0.9rem;
+        border-radius: 18px;
+      }
+
+      .summary-card h3 {
+        font-size: 0.8rem;
+        margin-bottom: 0.25rem;
+      }
+
+      .summary-card .value {
+        font-size: 1.15rem;
+      }
+
+      /* Restante dos blocos (anotações e histórico) um embaixo do outro */
+      .categories-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .card {
+        padding: 1.25rem;
+        border-radius: 20px;
+      }
+
+      .history-full-card {
+        padding: 1.1rem 1.25rem;
+        border-radius: 20px;
+      }
+
+      /* Em telas touch (sem hover), mantém o botão de lixeira visível */
+      .btn-delete {
+        opacity: 0.85;
+        visibility: visible;
+      }
     }
 
-    @media (max-width: 480px) {
-      .summary-grid { grid-template-columns: 1fr; }
+    @media (max-width: 380px) {
+      .summary-card {
+        padding: 0.9rem 0.75rem;
+      }
+
+      .summary-card h3 {
+        font-size: 0.75rem;
+      }
+
+      .summary-card .value {
+        font-size: 1rem;
+      }
+
+      .header-text h1 {
+        font-size: 1.25rem;
+      }
     }
   </style>
 </head>
@@ -865,13 +962,12 @@
          FUNÇÕES DE FECHAMENTO AUTOMÁTICO NO 5º DIA ÚTIL DO MÊS SEGUINTE
          ========================================================================= */
 
-      // Retorna a data exata do 5º dia útil (segunda a sexta) de um determinado mês/ano
       function getQuintoDiaUtil(ano, mes) {
         let diasUteis = 0;
         let dia = 1;
         while (diasUteis < 5) {
           const dataTeste = new Date(ano, mes, dia);
-          const diaSemana = dataTeste.getDay(); // 0 = Domingo, 6 = Sábado
+          const diaSemana = dataTeste.getDay();
           if (diaSemana !== 0 && diaSemana !== 6) {
             diasUteis++;
           }
@@ -882,12 +978,10 @@
         return new Date(ano, mes, dia, 0, 0, 0, 0);
       }
 
-      // Formata chave do ciclo (ex: "2026-11" para Dezembro de 2026)
       function getChaveMes(data) {
         return `${data.getFullYear()}-${String(data.getMonth()).padStart(2, '0')}`;
       }
 
-      // Formata o rótulo do mês para o histórico (ex: "Novembro 2026")
       function formatarNomeMesAno(ano, mes) {
         const dataRef = new Date(ano, mes, 1);
         const nomeMes = dataRef.toLocaleDateString('pt-BR', { month: 'long' });
@@ -895,7 +989,6 @@
         return `${mesCapitalizado} ${ano}`;
       }
 
-      // Executa o salvamento no histórico e limpa os itens concluídos
       function executarFechamentoCiclo(rotuloMesAno, isAutomatico = false) {
         const filterConcluidos = arr => JSON.parse(JSON.stringify(arr.filter(item => item.concluido)));
         
@@ -948,7 +1041,6 @@
         return true;
       }
 
-      // Verifica ao carregar a página se já chegou no 5º dia útil do mês seguinte
       function verificarFechamentoAutomatico() {
         const agora = new Date();
         const anoAtual = agora.getFullYear();
@@ -957,24 +1049,20 @@
 
         let cicloRegistrado = localStorage.getItem(CYCLE_KEY);
 
-        // Na primeira utilização, define o ciclo vigente para o mês atual
         if (!cicloRegistrado) {
           localStorage.setItem(CYCLE_KEY, chaveMesAtual);
           return;
         }
 
-        // Se o mês mudou em relação ao ciclo registrado
         if (cicloRegistrado !== chaveMesAtual) {
           const quintoDiaUtilAtual = getQuintoDiaUtil(anoAtual, mesAtual);
 
-          // Se hoje já for o 5º dia útil do mês atual ou posterior
           if (agora >= quintoDiaUtilAtual) {
             const [anoCiclo, mesCiclo] = cicloRegistrado.split('-').map(Number);
             const rotuloMesAnterior = formatarNomeMesAno(anoCiclo, mesCiclo);
 
             executarFechamentoCiclo(rotuloMesAnterior, true);
 
-            // Atualiza o ciclo vigente para o mês atual para não repetir o fechamento
             localStorage.setItem(CYCLE_KEY, chaveMesAtual);
           }
         }
@@ -1109,7 +1197,6 @@
         renderHistory();
       };
 
-      // Salvamento manual pelo botão
       document.getElementById('btnSalvarMes').addEventListener('click', () => {
         const agora = new Date();
         const mesAnoAtual = formatarNomeMesAno(agora.getFullYear(), agora.getMonth());
@@ -1207,7 +1294,6 @@
         closeModal();
       });
 
-      // Inicializa a interface e verifica se já chegou o 5º dia útil para salvar automaticamente
       updateUI();
       verificarFechamentoAutomatico();
     });
