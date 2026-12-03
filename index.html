@@ -578,13 +578,13 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 0.5rem; /* Reduzido de 1rem para deixar o rodapé menor */
+      padding: 0.5rem;
       margin-top: auto;
       box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.05);
     }
 
     .footer-logo {
-      max-width: 40px; /* Reduzido de 60px para diminuir a logomarca */
+      max-width: 40px;
       height: auto;
       object-fit: contain;
       display: block;
@@ -724,7 +724,7 @@
             Salvar Mês
           </button>
         </div>
-        <p class="history-subtitle">Salva apenas os itens concluídos no histórico e acumula o saldo restante para o novo ciclo.</p>
+        <p class="history-subtitle">O histórico é salvo automaticamente no 5º dia útil do mês seguinte (ou manualmente acima), acumulando o saldo restante para o novo ciclo.</p>
 
         <div id="listaHistorico"></div>
       </div>
@@ -763,6 +763,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       const STORAGE_KEY = 'gestaoFinanceiraData';
       const HISTORY_KEY = 'gestaoFinanceiraHistorico';
+      const CYCLE_KEY = 'gestaoFinanceiraCicloAtual';
 
       const DEFAULT_STATE = {
         salario: 0,
@@ -860,6 +861,127 @@
         };
       }
 
+      /* =========================================================================
+         FUNÇÕES DE FECHAMENTO AUTOMÁTICO NO 5º DIA ÚTIL DO MÊS SEGUINTE
+         ========================================================================= */
+
+      // Retorna a data exata do 5º dia útil (segunda a sexta) de um determinado mês/ano
+      function getQuintoDiaUtil(ano, mes) {
+        let diasUteis = 0;
+        let dia = 1;
+        while (diasUteis < 5) {
+          const dataTeste = new Date(ano, mes, dia);
+          const diaSemana = dataTeste.getDay(); // 0 = Domingo, 6 = Sábado
+          if (diaSemana !== 0 && diaSemana !== 6) {
+            diasUteis++;
+          }
+          if (diasUteis < 5) {
+            dia++;
+          }
+        }
+        return new Date(ano, mes, dia, 0, 0, 0, 0);
+      }
+
+      // Formata chave do ciclo (ex: "2026-11" para Dezembro de 2026)
+      function getChaveMes(data) {
+        return `${data.getFullYear()}-${String(data.getMonth()).padStart(2, '0')}`;
+      }
+
+      // Formata o rótulo do mês para o histórico (ex: "Novembro 2026")
+      function formatarNomeMesAno(ano, mes) {
+        const dataRef = new Date(ano, mes, 1);
+        const nomeMes = dataRef.toLocaleDateString('pt-BR', { month: 'long' });
+        const mesCapitalizado = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
+        return `${mesCapitalizado} ${ano}`;
+      }
+
+      // Executa o salvamento no histórico e limpa os itens concluídos
+      function executarFechamentoCiclo(rotuloMesAno, isAutomatico = false) {
+        const filterConcluidos = arr => JSON.parse(JSON.stringify(arr.filter(item => item.concluido)));
+        
+        const itensConcluidos = {
+          contas: filterConcluidos(state.contas),
+          compras: filterConcluidos(state.compras),
+          devolucoes: filterConcluidos(state.devolucoes),
+          guardados: filterConcluidos(state.guardados)
+        };
+
+        const totalConcluido = [
+          ...itensConcluidos.contas,
+          ...itensConcluidos.compras,
+          ...itensConcluidos.devolucoes,
+          ...itensConcluidos.guardados
+        ].reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
+
+        if (totalConcluido === 0) {
+          if (!isAutomatico) {
+            alert('Nenhum item marcado como concluído para salvar no histórico.');
+          }
+          return false;
+        }
+
+        const saldoRestanteDoCiclo = getTotals().saldoAtual;
+
+        let history = loadHistory();
+        const newEntry = {
+          id: Date.now(),
+          mesAno: rotuloMesAno,
+          salario: state.salario || 0,
+          saldoFinal: saldoRestanteDoCiclo,
+          items: itensConcluidos
+        };
+        history.unshift(newEntry);
+        saveHistory(history);
+
+        if (saldoRestanteDoCiclo > 0) {
+          state.salario = (Number(state.salario) || 0) + saldoRestanteDoCiclo;
+        }
+
+        state.contas = state.contas.filter(item => !item.concluido);
+        state.compras = state.compras.filter(item => !item.concluido);
+        state.devolucoes = state.devolucoes.filter(item => !item.concluido);
+        state.guardados = state.guardados.filter(item => !item.concluido);
+
+        saveState();
+        updateUI();
+        renderHistory();
+        return true;
+      }
+
+      // Verifica ao carregar a página se já chegou no 5º dia útil do mês seguinte
+      function verificarFechamentoAutomatico() {
+        const agora = new Date();
+        const anoAtual = agora.getFullYear();
+        const mesAtual = agora.getMonth();
+        const chaveMesAtual = getChaveMes(agora);
+
+        let cicloRegistrado = localStorage.getItem(CYCLE_KEY);
+
+        // Na primeira utilização, define o ciclo vigente para o mês atual
+        if (!cicloRegistrado) {
+          localStorage.setItem(CYCLE_KEY, chaveMesAtual);
+          return;
+        }
+
+        // Se o mês mudou em relação ao ciclo registrado
+        if (cicloRegistrado !== chaveMesAtual) {
+          const quintoDiaUtilAtual = getQuintoDiaUtil(anoAtual, mesAtual);
+
+          // Se hoje já for o 5º dia útil do mês atual ou posterior
+          if (agora >= quintoDiaUtilAtual) {
+            const [anoCiclo, mesCiclo] = cicloRegistrado.split('-').map(Number);
+            const rotuloMesAnterior = formatarNomeMesAno(anoCiclo, mesCiclo);
+
+            executarFechamentoCiclo(rotuloMesAnterior, true);
+
+            // Atualiza o ciclo vigente para o mês atual para não repetir o fechamento
+            localStorage.setItem(CYCLE_KEY, chaveMesAtual);
+          }
+        }
+      }
+
+      /* ========================================================================= */
+
       function renderizarCategoria(categoryKey, items, listId, emptyMessage) {
         const ul = document.getElementById(listId);
         ul.innerHTML = '';
@@ -893,7 +1015,7 @@
         document.getElementById('salarioValor').textContent = formatCurrency(state.salario || 0);
         document.getElementById('saldoValor').textContent = formatCurrency(totals.saldoAtual);
         document.getElementById('contasTotalTopo').textContent = formatCurrency(totals.totalContasPendentes);
-        document.getElementById('comprasTotalTopo').textContent = formatCurrency(totals.comprasTotalTopo || totals.totalComprasPendentes);
+        document.getElementById('comprasTotalTopo').textContent = formatCurrency(totals.totalComprasPendentes);
 
         document.getElementById('totalContas').textContent = formatCurrency(totals.totalContas);
         document.getElementById('totalCompras').textContent = formatCurrency(totals.totalCompras);
@@ -987,59 +1109,14 @@
         renderHistory();
       };
 
+      // Salvamento manual pelo botão
       document.getElementById('btnSalvarMes').addEventListener('click', () => {
-        const filterConcluidos = arr => JSON.parse(JSON.stringify(arr.filter(item => item.concluido)));
-        
-        const itensConcluidos = {
-          contas: filterConcluidos(state.contas),
-          compras: filterConcluidos(state.compras),
-          devolucoes: filterConcluidos(state.devolucoes),
-          guardados: filterConcluidos(state.guardados)
-        };
-
-        const totalConcluido = [
-          ...itensConcluidos.contas,
-          ...itensConcluidos.compras,
-          ...itensConcluidos.devolucoes,
-          ...itensConcluidos.guardados
-        ].reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
-
-        if (totalConcluido === 0) {
-          alert('Nenhum item marcado como concluído para salvar no histórico.');
-          return;
-        }
-
         const agora = new Date();
-        const nomeMes = agora.toLocaleDateString('pt-BR', { month: 'long' });
-        const mesCapitalizado = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
-        const ano = agora.getFullYear();
-        const mesAno = `${mesCapitalizado} ${ano}`;
-
-        const saldoRestanteDoCiclo = getTotals().saldoAtual;
-
-        let history = loadHistory();
-        const newEntry = {
-          id: Date.now(),
-          mesAno,
-          salario: state.salario || 0,
-          saldoFinal: saldoRestanteDoCiclo,
-          items: itensConcluidos
-        };
-        history.unshift(newEntry);
-        saveHistory(history);
-
-        if (saldoRestanteDoCiclo > 0) {
-          state.salario = (Number(state.salario) || 0) + saldoRestanteDoCiclo;
+        const mesAnoAtual = formatarNomeMesAno(agora.getFullYear(), agora.getMonth());
+        const salvou = executarFechamentoCiclo(mesAnoAtual, false);
+        if (salvou) {
+          localStorage.setItem(CYCLE_KEY, getChaveMes(agora));
         }
-
-        state.contas = state.contas.filter(item => !item.concluido);
-        state.compras = state.compras.filter(item => !item.concluido);
-        state.devolucoes = state.devolucoes.filter(item => !item.concluido);
-        state.guardados = state.guardados.filter(item => !item.concluido);
-
-        saveState();
-        updateUI();
-        renderHistory();
       });
 
       function openModal(mode, category = null) {
@@ -1130,7 +1207,9 @@
         closeModal();
       });
 
+      // Inicializa a interface e verifica se já chegou o 5º dia útil para salvar automaticamente
       updateUI();
+      verificarFechamentoAutomatico();
     });
   </script>
 </body>
