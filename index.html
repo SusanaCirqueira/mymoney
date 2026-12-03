@@ -715,19 +715,19 @@
       <section class="summary-grid">
         <div class="card summary-card">
           <h3>Salário Base</h3>
-          <p class="value" id="salarioValor">R$ 0,00</p>
+          <p class="value" id="salarioValor">R\$ 0,00</p>
         </div>
         <div class="card summary-card">
           <h3>Saldo Atual</h3>
-          <p class="value" id="saldoValor">R$ 0,00</p>
+          <p class="value" id="saldoValor">R\$ 0,00</p>
         </div>
         <div class="card summary-card">
           <h3>Contas a Pagar</h3>
-          <p class="value" id="contasTotalTopo">R$ 0,00</p>
+          <p class="value" id="contasTotalTopo">R\$ 0,00</p>
         </div>
         <div class="card summary-card">
           <h3>Compras Realizadas</h3>
-          <p class="value" id="comprasTotalTopo">R$ 0,00</p>
+          <p class="value" id="comprasTotalTopo">R\$ 0,00</p>
         </div>
       </section>
 
@@ -736,7 +736,7 @@
           <div class="card-header">
             <div class="card-header-titles">
               <h2>Contas a Pagar</h2>
-              <span class="card-total-header" id="totalContas">R$ 0,00</span>
+              <span class="card-total-header" id="totalContas">R\$ 0,00</span>
             </div>
             <button class="btn-add" data-category="contas">+Adicionar</button>
           </div>
@@ -747,7 +747,7 @@
           <div class="card-header">
             <div class="card-header-titles">
               <h2>Compras Realizadas</h2>
-              <span class="card-total-header" id="totalCompras">R$ 0,00</span>
+              <span class="card-total-header" id="totalCompras">R\$ 0,00</span>
             </div>
             <button class="btn-add" data-category="compras">+Adicionar</button>
           </div>
@@ -758,7 +758,7 @@
           <div class="card-header">
             <div class="card-header-titles">
               <h2>Devolver na Caixinha</h2>
-              <span class="card-total-header" id="totalDevolucoes">R$ 0,00</span>
+              <span class="card-total-header" id="totalDevolucoes">R\$ 0,00</span>
             </div>
             <button class="btn-add" data-category="devolucoes">+Adicionar</button>
           </div>
@@ -769,7 +769,7 @@
           <div class="card-header">
             <div class="card-header-titles">
               <h2>Guardar Dinheiro</h2>
-              <span class="card-total-header" id="totalGuardados">R$ 0,00</span>
+              <span class="card-total-header" id="totalGuardados">R\$ 0,00</span>
             </div>
             <button class="btn-add" data-category="guardados">+Adicionar</button>
           </div>
@@ -845,7 +845,7 @@
           <input type="text" id="inputDescricao" placeholder="Ex: Aluguel" autocomplete="off">
         </div>
         <div class="form-group">
-          <label for="inputValor">Valor (R$)</label>
+          <label for="inputValor">Valor (R\$)</label>
           <input type="text" id="inputValor" inputmode="decimal" placeholder="0,00" autocomplete="off">
         </div>
         <div class="modal-actions">
@@ -895,7 +895,6 @@
           if (saved) {
             const parsed = JSON.parse(saved);
             const merged = { ...DEFAULT_STATE, ...parsed };
-            // Migração para versões antigas sem saldoBaseCalculo definido
             if (typeof parsed.saldoBaseCalculo === 'undefined') {
               merged.saldoBaseCalculo = Number(merged.salario) || 0;
             }
@@ -927,7 +926,7 @@
 
       function parseCurrency(input) {
         if (!input) return 0;
-        let cleaned = String(input).replace(/[R$\s]/g, '');
+        let cleaned = String(input).replace(/[R\$\s]/g, '');
         if (cleaned.includes(',') && cleaned.includes('.')) {
           cleaned = cleaned.replace(/\./g, '').replace(',', '.');
         } else if (cleaned.includes(',')) {
@@ -959,7 +958,6 @@
 
         const totalConcluido = sumConcluidos(state.contas) + sumConcluidos(state.compras) + sumConcluidos(state.devolucoes) + sumConcluidos(state.guardados);
         
-        // O Saldo Atual é calculado a partir de saldoBaseCalculo, mantendo o Salário Base independente
         const saldoAtual = (Number(state.saldoBaseCalculo) || 0) - totalConcluido;
 
         return {
@@ -1036,8 +1034,6 @@
         history.unshift(newEntry);
         saveHistory(history);
 
-        // O Salário Base permanece exatamente o mesmo de início (state.salario não é alterado).
-        // O Saldo Atual do próximo ciclo inicia com o salário base + a sobra acumulada do ciclo anterior.
         const salarioFixo = Number(state.salario) || 0;
         state.saldoBaseCalculo = saldoRestanteDoCiclo > 0 ? salarioFixo + saldoRestanteDoCiclo : salarioFixo;
 
@@ -1144,175 +1140,4 @@
           let itemsHtml = '';
           const allItems = [
             ...(entry.items.contas || []).map(i => ({...i, cat: 'conta', label: 'Conta'})),
-            ...(entry.items.compras || []).map(i => ({...i, cat: 'compra', label: 'Compra'})),
-            ...(entry.items.devolucoes || []).map(i => ({...i, cat: 'devolucao', label: 'Devolução'})),
-            ...(entry.items.guardados || []).map(i => ({...i, cat: 'guardado', label: 'Guardado'}))
-          ];
-
-          allItems.forEach(item => {
-            itemsHtml += `
-              <div class="history-item-row">
-                <div class="history-item-left">
-                  <span class="bullet bullet-${item.cat}"></span>
-                  <span class="history-item-desc">${escapeHtml(item.descricao)}</span>
-                  <span class="history-item-tag">${item.label}</span>
-                </div>
-                <span class="history-item-val">${formatCurrency(item.valor)}</span>
-              </div>
-            `;
-          });
-
-          card.innerHTML = `
-            <div class="history-month-header" onclick="toggleMonth(${index})">
-              <div class="history-month-title">
-                <span id="arrow-${index}">v</span>
-                <span>${escapeHtml(entry.mesAno)}</span>
-              </div>
-              <div class="history-month-right">
-                <div class="history-saldo-badge">
-                  <span>↗</span> ${formatCurrency(entry.saldoFinal)}
-                </div>
-                <button class="btn-delete" onclick="deleteHistoryEntry(event, ${index})" title="Excluir Registro">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-                </button>
-              </div>
-            </div>
-            <div class="history-month-body" id="body-${index}">
-              <div class="history-salary-info">
-                <span>💳 Salário Base do Mês: ${formatCurrency(entry.salario)}</span>
-              </div>
-              ${itemsHtml || '<p style="color:var(--text-secondary);font-style:italic;">Nenhum item concluído neste registro.</p>'}
-            </div>
-          `;
-          container.appendChild(card);
-        });
-      }
-
-      window.toggleMonth = function(index) {
-        const body = document.getElementById(`body-${index}`);
-        const arrow = document.getElementById(`arrow-${index}`);
-        if (body.style.display === 'block') {
-          body.style.display = 'none';
-          arrow.textContent = 'v';
-        } else {
-          body.style.display = 'block';
-          arrow.textContent = '^';
-        }
-      };
-
-      window.deleteHistoryEntry = function(event, index) {
-        event.stopPropagation();
-        const history = loadHistory();
-        history.splice(index, 1);
-        saveHistory(history);
-        renderHistory();
-      };
-
-      document.getElementById('btnSalvarMes').addEventListener('click', () => {
-        const agora = new Date();
-        const mesAnoAtual = formatarNomeMesAno(agora.getFullYear(), agora.getMonth());
-        const salvou = executarFechamentoCiclo(mesAnoAtual, false);
-        if (salvou) {
-          localStorage.setItem(CYCLE_KEY, getChaveMes(agora));
-        }
-      });
-
-      function openModal(mode, category = null) {
-        modalMode = mode;
-        modalCategory = category;
-
-        const overlay = document.getElementById('modalOverlay');
-        const title = document.getElementById('modalTitulo');
-        const campoDescricao = document.getElementById('campoDescricao');
-        const inputDescricao = document.getElementById('inputDescricao');
-        const inputValor = document.getElementById('inputValor');
-
-        document.getElementById('formModal').reset();
-
-        if (mode === 'salario') {
-          title.textContent = 'Alterar Salário Base';
-          campoDescricao.style.display = 'none';
-          inputValor.value = state.salario ? state.salario.toString() : '';
-          setTimeout(() => inputValor.focus(), 100);
-        } else {
-          title.textContent = 'Adicionar Item';
-          campoDescricao.style.display = 'block';
-          setTimeout(() => inputDescricao.focus(), 100);
-        }
-
-        overlay.classList.add('active');
-      }
-
-      function closeModal() {
-        document.getElementById('modalOverlay').classList.remove('active');
-      }
-
-      document.getElementById('btnAlterarSalario').addEventListener('click', () => openModal('salario'));
-
-      document.addEventListener('click', (e) => {
-        const btnAdd = e.target.closest('.btn-add');
-        if (btnAdd) {
-          openModal('item', btnAdd.dataset.category);
-        }
-
-        const btnDelete = e.target.closest('.btn-delete');
-        if (btnDelete && btnDelete.dataset.category) {
-          const category = btnDelete.dataset.category;
-          const id = btnDelete.dataset.id;
-          state[category] = state[category].filter(item => item.id !== id);
-          saveState();
-          updateUI();
-        }
-      });
-
-      document.getElementById('btnFecharModal').addEventListener('click', closeModal);
-      document.getElementById('btnCancelarModal').addEventListener('click', closeModal);
-
-      document.addEventListener('change', (e) => {
-        if (e.target.classList.contains('item-checkbox')) {
-          const category = e.target.dataset.category;
-          const id = e.target.dataset.id;
-          const targetItem = state[category].find(item => item.id === id);
-          if (targetItem) {
-            targetItem.concluido = e.target.checked;
-            saveState();
-            updateUI();
-          }
-        }
-      });
-
-      document.getElementById('formModal').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const valor = parseCurrency(document.getElementById('inputValor').value);
-
-        if (modalMode === 'salario') {
-          if (valor < 0) return;
-          // Captura o Saldo Atual exato antes da mudança de salário para mantê-lo intacto
-          const totalsAntes = getTotals();
-          const saldoAtualPreservado = totalsAntes.saldoAtual;
-          
-          state.salario = valor;
-          state.saldoBaseCalculo = saldoAtualPreservado + totalsAntes.totalConcluido;
-        } else if (modalMode === 'item' && modalCategory) {
-          const descricao = document.getElementById('inputDescricao').value.trim() || 'Sem descrição';
-          if (valor <= 0) return;
-
-          state[modalCategory].push({
-            id: Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
-            descricao,
-            valor,
-            concluido: false
-          });
-        }
-
-        saveState();
-        updateUI();
-        closeModal();
-      });
-
-      updateUI();
-      verificarFechamentoAutomatico();
-    });
-  </script>
-</body>
-</html>
+            ...(entry.items.
