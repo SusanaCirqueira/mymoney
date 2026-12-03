@@ -821,7 +821,7 @@
             Salvar Mês
           </button>
         </div>
-        <p class="history-subtitle">O histórico é salvo automaticamente no 5º dia útil do mês seguinte (ou manualmente acima), acumulando o saldo restante para o novo ciclo.</p>
+        <p class="history-subtitle">O histórico é salvo automaticamente no 5º dia útil do mês seguinte (ou manualmente acima), mantendo o salário base fixo e acumulando o saldo restante para o novo ciclo.</p>
 
         <div id="listaHistorico"></div>
       </div>
@@ -864,6 +864,7 @@
 
       const DEFAULT_STATE = {
         salario: 0,
+        saldoBaseCalculo: 0,
         contas: [],
         compras: [],
         devolucoes: [],
@@ -891,7 +892,15 @@
       function loadState() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            const merged = { ...DEFAULT_STATE, ...parsed };
+            // Migração para versões antigas sem saldoBaseCalculo definido
+            if (typeof parsed.saldoBaseCalculo === 'undefined') {
+              merged.saldoBaseCalculo = Number(merged.salario) || 0;
+            }
+            return merged;
+          }
         } catch (e) {}
         return { ...DEFAULT_STATE };
       }
@@ -950,7 +959,8 @@
 
         const totalConcluido = sumConcluidos(state.contas) + sumConcluidos(state.compras) + sumConcluidos(state.devolucoes) + sumConcluidos(state.guardados);
         
-        const saldoAtual = (Number(state.salario) || 0) - totalConcluido;
+        // O Saldo Atual é calculado a partir de saldoBaseCalculo, mantendo o Salário Base independente
+        const saldoAtual = (Number(state.saldoBaseCalculo) || 0) - totalConcluido;
 
         return {
           totalContas, totalCompras, totalDevolucoes, totalGuardados,
@@ -1026,9 +1036,10 @@
         history.unshift(newEntry);
         saveHistory(history);
 
-        if (saldoRestanteDoCiclo > 0) {
-          state.salario = (Number(state.salario) || 0) + saldoRestanteDoCiclo;
-        }
+        // O Salário Base permanece exatamente o mesmo de início (state.salario não é alterado).
+        // O Saldo Atual do próximo ciclo inicia com o salário base + a sobra acumulada do ciclo anterior.
+        const salarioFixo = Number(state.salario) || 0;
+        state.saldoBaseCalculo = saldoRestanteDoCiclo > 0 ? salarioFixo + saldoRestanteDoCiclo : salarioFixo;
 
         state.contas = state.contas.filter(item => !item.concluido);
         state.compras = state.compras.filter(item => !item.concluido);
@@ -1276,7 +1287,12 @@
 
         if (modalMode === 'salario') {
           if (valor < 0) return;
+          // Captura o Saldo Atual exato antes da mudança de salário para mantê-lo intacto
+          const totalsAntes = getTotals();
+          const saldoAtualPreservado = totalsAntes.saldoAtual;
+          
           state.salario = valor;
+          state.saldoBaseCalculo = saldoAtualPreservado + totalsAntes.totalConcluido;
         } else if (modalMode === 'item' && modalCategory) {
           const descricao = document.getElementById('inputDescricao').value.trim() || 'Sem descrição';
           if (valor <= 0) return;
