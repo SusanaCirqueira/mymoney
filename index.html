@@ -141,6 +141,17 @@
       word-break: break-word;
     }
 
+    /* INDICADOR DISCRETO DE DINHEIRO ADICIONADO */
+    .extra-added-badge {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--success);
+      opacity: 0.85;
+      margin-top: 0.15rem;
+      line-height: 1.2;
+    }
+
     .categories-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -656,6 +667,10 @@
         font-size: 1.15rem;
       }
 
+      .extra-added-badge {
+        font-size: 0.68rem;
+      }
+
       /* Restante dos blocos (anotações e histórico) um embaixo do outro */
       .categories-grid {
         grid-template-columns: 1fr;
@@ -707,7 +722,7 @@
         <div class="header-text">
           <h1>Gestão Financeira</h1>
         </div>
-        <button class="btn-primary" id="btnAlterarSalario">Alterar Salário</button>
+        <button class="btn-primary" id="btnAdicionarDinheiro">Adicionar Dinheiro</button>
       </div>
     </header>
 
@@ -720,6 +735,7 @@
         <div class="card summary-card">
           <h3>Saldo Atual</h3>
           <p class="value" id="saldoValor">R$ 0,00</p>
+          <span class="extra-added-badge" id="dinheiroAdicionadoExtra" style="display: none;"></span>
         </div>
         <div class="card summary-card">
           <h3>Contas a Pagar</h3>
@@ -858,13 +874,19 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      // =========================================================================
+      // ALTERE O VALOR ABAIXO CASO QUEIRA MUDAR O SALÁRIO BASE FIXO NO CÓDIGO
+      // =========================================================================
+      const SALARIO_BASE_FIXO = 938;
+
       const STORAGE_KEY = 'gestaoFinanceiraData';
       const HISTORY_KEY = 'gestaoFinanceiraHistorico';
       const CYCLE_KEY = 'gestaoFinanceiraCicloAtual';
 
       const DEFAULT_STATE = {
-        salario: 0,
-        saldoBaseCalculo: 0,
+        salario: SALARIO_BASE_FIXO,
+        saldoBaseCalculo: SALARIO_BASE_FIXO,
+        dinheiroAdicionado: 0,
         contas: [],
         compras: [],
         devolucoes: [],
@@ -895,10 +917,21 @@
           if (saved) {
             const parsed = JSON.parse(saved);
             const merged = { ...DEFAULT_STATE, ...parsed };
-            // Migração para versões antigas sem saldoBaseCalculo definido
+
+            // Garante que o salário base acompanhe sempre o valor fixo definido no código
+            const salarioAnterior = Number(merged.salario) || 0;
+            merged.salario = SALARIO_BASE_FIXO;
+
             if (typeof parsed.saldoBaseCalculo === 'undefined') {
-              merged.saldoBaseCalculo = Number(merged.salario) || 0;
+              merged.saldoBaseCalculo = SALARIO_BASE_FIXO;
+            } else if (salarioAnterior !== SALARIO_BASE_FIXO) {
+              merged.saldoBaseCalculo += (SALARIO_BASE_FIXO - salarioAnterior);
             }
+
+            if (typeof parsed.dinheiroAdicionado === 'undefined') {
+              merged.dinheiroAdicionado = 0;
+            }
+
             return merged;
           }
         } catch (e) {}
@@ -1029,17 +1062,18 @@
         const newEntry = {
           id: Date.now(),
           mesAno: rotuloMesAno,
-          salario: state.salario || 0,
+          salario: SALARIO_BASE_FIXO,
           saldoFinal: saldoRestanteDoCiclo,
           items: itensConcluidos
         };
         history.unshift(newEntry);
         saveHistory(history);
 
-        // O Salário Base permanece exatamente o mesmo de início (state.salario não é alterado).
+        // O Salário Base permanece exatamente o mesmo definido no código.
         // O Saldo Atual do próximo ciclo inicia com o salário base + a sobra acumulada do ciclo anterior.
-        const salarioFixo = Number(state.salario) || 0;
-        state.saldoBaseCalculo = saldoRestanteDoCiclo > 0 ? salarioFixo + saldoRestanteDoCiclo : salarioFixo;
+        state.salario = SALARIO_BASE_FIXO;
+        state.saldoBaseCalculo = saldoRestanteDoCiclo > 0 ? SALARIO_BASE_FIXO + saldoRestanteDoCiclo : SALARIO_BASE_FIXO;
+        state.dinheiroAdicionado = 0;
 
         state.contas = state.contas.filter(item => !item.concluido);
         state.compras = state.compras.filter(item => !item.concluido);
@@ -1111,8 +1145,20 @@
       function updateUI() {
         const totals = getTotals();
 
-        document.getElementById('salarioValor').textContent = formatCurrency(state.salario || 0);
+        document.getElementById('salarioValor').textContent = formatCurrency(SALARIO_BASE_FIXO);
         document.getElementById('saldoValor').textContent = formatCurrency(totals.saldoAtual);
+
+        // Exibe o valor extra adicionado de forma pequena e discreta abaixo do Saldo Atual
+        const extraEl = document.getElementById('dinheiroAdicionadoExtra');
+        const totalExtra = Number(state.dinheiroAdicionado) || 0;
+        if (totalExtra > 0) {
+          extraEl.textContent = `+ ${formatCurrency(totalExtra)}`;
+          extraEl.style.display = 'block';
+        } else {
+          extraEl.textContent = '';
+          extraEl.style.display = 'none';
+        }
+
         document.getElementById('contasTotalTopo').textContent = formatCurrency(totals.totalContasPendentes);
         document.getElementById('comprasTotalTopo').textContent = formatCurrency(totals.totalComprasPendentes);
 
@@ -1229,10 +1275,10 @@
 
         document.getElementById('formModal').reset();
 
-        if (mode === 'salario') {
-          title.textContent = 'Alterar Salário Base';
+        if (mode === 'adicionarDinheiro') {
+          title.textContent = 'Adicionar Dinheiro';
           campoDescricao.style.display = 'none';
-          inputValor.value = state.salario ? state.salario.toString() : '';
+          inputValor.value = '';
           setTimeout(() => inputValor.focus(), 100);
         } else {
           title.textContent = 'Adicionar Item';
@@ -1247,7 +1293,7 @@
         document.getElementById('modalOverlay').classList.remove('active');
       }
 
-      document.getElementById('btnAlterarSalario').addEventListener('click', () => openModal('salario'));
+      document.getElementById('btnAdicionarDinheiro').addEventListener('click', () => openModal('adicionarDinheiro'));
 
       document.addEventListener('click', (e) => {
         const btnAdd = e.target.closest('.btn-add');
@@ -1285,14 +1331,11 @@
         e.preventDefault();
         const valor = parseCurrency(document.getElementById('inputValor').value);
 
-        if (modalMode === 'salario') {
-          if (valor < 0) return;
-          // Captura o Saldo Atual exato antes da mudança de salário para mantê-lo intacto
-          const totalsAntes = getTotals();
-          const saldoAtualPreservado = totalsAntes.saldoAtual;
-          
-          state.salario = valor;
-          state.saldoBaseCalculo = saldoAtualPreservado + totalsAntes.totalConcluido;
+        if (modalMode === 'adicionarDinheiro') {
+          if (valor <= 0) return;
+          // Soma o valor adicionado diretamente ao Saldo Atual e ao contador discreto "+"
+          state.saldoBaseCalculo = (Number(state.saldoBaseCalculo) || 0) + valor;
+          state.dinheiroAdicionado = (Number(state.dinheiroAdicionado) || 0) + valor;
         } else if (modalMode === 'item' && modalCategory) {
           const descricao = document.getElementById('inputDescricao').value.trim() || 'Sem descrição';
           if (valor <= 0) return;
@@ -1310,6 +1353,7 @@
         closeModal();
       });
 
+      saveState();
       updateUI();
       verificarFechamentoAutomatico();
     });
