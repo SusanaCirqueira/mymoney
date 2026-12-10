@@ -894,8 +894,9 @@
       };
 
       let state = loadState();
-      let modalMode = null;      
-      let modalCategory = null;  
+      let modalMode = null;
+      let modalCategory = null;
+      let isSubmittingModal = false;
 
       const pageMain = document.getElementById('pageMain');
       const pageHistory = document.getElementById('pageHistory');
@@ -918,7 +919,6 @@
             const parsed = JSON.parse(saved);
             const merged = { ...DEFAULT_STATE, ...parsed };
 
-            // Garante que o salário base acompanhe sempre o valor fixo definido no código
             const salarioAnterior = Number(merged.salario) || 0;
             merged.salario = SALARIO_BASE_FIXO;
 
@@ -991,8 +991,6 @@
         const totalComprasPendentes = sumPendentes(state.compras);
 
         const totalConcluido = sumConcluidos(state.contas) + sumConcluidos(state.compras) + sumConcluidos(state.devolucoes) + sumConcluidos(state.guardados);
-        
-        // O Saldo Atual é calculado a partir de saldoBaseCalculo, mantendo o Salário Base independente
         const saldoAtual = (Number(state.saldoBaseCalculo) || 0) - totalConcluido;
 
         return {
@@ -1069,8 +1067,6 @@
         history.unshift(newEntry);
         saveHistory(history);
 
-        // O Salário Base permanece exatamente o mesmo definido no código.
-        // O Saldo Atual do próximo ciclo inicia com o salário base + a sobra acumulada do ciclo anterior.
         state.salario = SALARIO_BASE_FIXO;
         state.saldoBaseCalculo = saldoRestanteDoCiclo > 0 ? SALARIO_BASE_FIXO + saldoRestanteDoCiclo : SALARIO_BASE_FIXO;
         state.dinheiroAdicionado = 0;
@@ -1148,7 +1144,6 @@
         document.getElementById('salarioValor').textContent = formatCurrency(SALARIO_BASE_FIXO);
         document.getElementById('saldoValor').textContent = formatCurrency(totals.saldoAtual);
 
-        // Exibe o valor extra adicionado de forma pequena e discreta abaixo do Saldo Atual
         const extraEl = document.getElementById('dinheiroAdicionadoExtra');
         const totalExtra = Number(state.dinheiroAdicionado) || 0;
         if (totalExtra > 0) {
@@ -1263,17 +1258,20 @@
         }
       });
 
+      const modalOverlay = document.getElementById('modalOverlay');
+      const formModal = document.getElementById('formModal');
+      const inputDescricao = document.getElementById('inputDescricao');
+      const inputValor = document.getElementById('inputValor');
+
       function openModal(mode, category = null) {
         modalMode = mode;
         modalCategory = category;
+        isSubmittingModal = false;
 
-        const overlay = document.getElementById('modalOverlay');
         const title = document.getElementById('modalTitulo');
         const campoDescricao = document.getElementById('campoDescricao');
-        const inputDescricao = document.getElementById('inputDescricao');
-        const inputValor = document.getElementById('inputValor');
 
-        document.getElementById('formModal').reset();
+        formModal.reset();
 
         if (mode === 'adicionarDinheiro') {
           title.textContent = 'Adicionar Dinheiro';
@@ -1286,18 +1284,24 @@
           setTimeout(() => inputDescricao.focus(), 100);
         }
 
-        overlay.classList.add('active');
+        modalOverlay.classList.add('active');
       }
 
       function closeModal() {
-        document.getElementById('modalOverlay').classList.remove('active');
+        isSubmittingModal = false;
+        modalOverlay.classList.remove('active');
       }
 
-      document.getElementById('btnAdicionarDinheiro').addEventListener('click', () => openModal('adicionarDinheiro'));
+      document.getElementById('btnAdicionarDinheiro').addEventListener('click', (e) => {
+        e.preventDefault();
+        openModal('adicionarDinheiro');
+      });
 
       document.addEventListener('click', (e) => {
         const btnAdd = e.target.closest('.btn-add');
         if (btnAdd) {
+          e.preventDefault();
+          btnAdd.blur();
           openModal('item', btnAdd.dataset.category);
         }
 
@@ -1327,18 +1331,36 @@
         }
       });
 
-      document.getElementById('formModal').addEventListener('submit', (e) => {
+      // Garante que pressionar Enter no modal dispare o envio apenas uma vez
+      formModal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (!isSubmittingModal) {
+            formModal.requestSubmit();
+          }
+        }
+      });
+
+      formModal.addEventListener('submit', (e) => {
         e.preventDefault();
-        const valor = parseCurrency(document.getElementById('inputValor').value);
+        if (isSubmittingModal) return;
+        isSubmittingModal = true;
+
+        const valor = parseCurrency(inputValor.value);
 
         if (modalMode === 'adicionarDinheiro') {
-          if (valor <= 0) return;
-          // Soma o valor adicionado diretamente ao Saldo Atual e ao contador discreto "+"
+          if (valor <= 0) {
+            isSubmittingModal = false;
+            return;
+          }
           state.saldoBaseCalculo = (Number(state.saldoBaseCalculo) || 0) + valor;
           state.dinheiroAdicionado = (Number(state.dinheiroAdicionado) || 0) + valor;
         } else if (modalMode === 'item' && modalCategory) {
-          const descricao = document.getElementById('inputDescricao').value.trim() || 'Sem descrição';
-          if (valor <= 0) return;
+          const descricao = inputDescricao.value.trim() || 'Sem descrição';
+          if (valor <= 0) {
+            isSubmittingModal = false;
+            return;
+          }
 
           state[modalCategory].push({
             id: Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
@@ -1360,3 +1382,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
