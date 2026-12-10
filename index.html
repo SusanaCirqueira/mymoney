@@ -896,7 +896,7 @@
       let state = loadState();
       let modalMode = null;
       let modalCategory = null;
-      let isSubmittingModal = false;
+      let itemSavedOnce = false;
 
       const pageMain = document.getElementById('pageMain');
       const pageHistory = document.getElementById('pageHistory');
@@ -1266,7 +1266,7 @@
       function openModal(mode, category = null) {
         modalMode = mode;
         modalCategory = category;
-        isSubmittingModal = false;
+        itemSavedOnce = false;
 
         const title = document.getElementById('modalTitulo');
         const campoDescricao = document.getElementById('campoDescricao');
@@ -1288,8 +1288,42 @@
       }
 
       function closeModal() {
-        isSubmittingModal = false;
+        itemSavedOnce = false;
+        modalMode = null;
+        modalCategory = null;
         modalOverlay.classList.remove('active');
+      }
+
+      function salvarModal() {
+        if (!modalOverlay.classList.contains('active')) return;
+        if (itemSavedOnce) return;
+
+        const valor = parseCurrency(inputValor.value);
+
+        if (modalMode === 'adicionarDinheiro') {
+          if (valor <= 0) return;
+          itemSavedOnce = true;
+          state.saldoBaseCalculo = (Number(state.saldoBaseCalculo) || 0) + valor;
+          state.dinheiroAdicionado = (Number(state.dinheiroAdicionado) || 0) + valor;
+          saveState();
+          updateUI();
+          closeModal();
+        } else if (modalMode === 'item' && modalCategory) {
+          const descricao = inputDescricao.value.trim() || 'Sem descrição';
+          if (valor <= 0) return;
+          itemSavedOnce = true;
+
+          state[modalCategory].push({
+            id: Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
+            descricao,
+            valor,
+            concluido: false
+          });
+
+          saveState();
+          updateUI();
+          closeModal();
+        }
       }
 
       document.getElementById('btnAdicionarDinheiro').addEventListener('click', (e) => {
@@ -1331,48 +1365,20 @@
         }
       });
 
-      // Garante que pressionar Enter no modal dispare o envio apenas uma vez
+      // Ao apertar Enter no modal, salva o item uma única vez e fecha o modal
       formModal.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (!isSubmittingModal) {
-            formModal.requestSubmit();
+          e.stopPropagation();
+          if (modalMode === 'item' && !itemSavedOnce) {
+            salvarModal();
           }
         }
       });
 
       formModal.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (isSubmittingModal) return;
-        isSubmittingModal = true;
-
-        const valor = parseCurrency(inputValor.value);
-
-        if (modalMode === 'adicionarDinheiro') {
-          if (valor <= 0) {
-            isSubmittingModal = false;
-            return;
-          }
-          state.saldoBaseCalculo = (Number(state.saldoBaseCalculo) || 0) + valor;
-          state.dinheiroAdicionado = (Number(state.dinheiroAdicionado) || 0) + valor;
-        } else if (modalMode === 'item' && modalCategory) {
-          const descricao = inputDescricao.value.trim() || 'Sem descrição';
-          if (valor <= 0) {
-            isSubmittingModal = false;
-            return;
-          }
-
-          state[modalCategory].push({
-            id: Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
-            descricao,
-            valor,
-            concluido: false
-          });
-        }
-
-        saveState();
-        updateUI();
-        closeModal();
+        salvarModal();
       });
 
       saveState();
